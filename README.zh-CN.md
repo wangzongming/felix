@@ -24,7 +24,29 @@ Felix 处理线上问题：读取飞书群中的告警消息，用 Cursor 分析
 - `lark-cli`，已登录。机器人需要在每个监控的群中。读取消息使用用户身份，发送消息使用机器人身份。
 - Cursor API Key
 
-## 安装
+## 使用 AI 安装（推荐）
+
+在 Cursor 等 AI 编程工具中打开本仓库（或一个空目录），粘贴下面的提示词。AI 会读取仓库、安装 Felix，并按仓库内置的 `felix-config` 技能（`.cursor/skills/felix-config/SKILL.md`）生成配置。
+
+```text
+请阅读 https://github.com/wangzongming/felix ，并在这台机器上安装 Felix：
+1. 检查依赖（Node.js >= 22.13、git、glab、lark-cli），告诉我缺少哪些。
+2. clone 仓库，然后执行 npm install、npm run build、npm link。
+3. 按 .cursor/skills/felix-config/SKILL.md 生成 ~/.felix/config.yaml：向我询问项目本地路径和飞书群名，用 lark-cli 查出每个群的 chatId，并确认机器人已在群里。
+4. 用 `felix project list` 和 `felix run --dry-run` 验证。
+不要让我把密钥粘贴到对话里，`felix api-key` 和各类登录命令由我自己执行。
+```
+
+之后如果想让 AI 帮你维护配置，把该技能复制到个人 skills 目录：
+
+```bash
+mkdir -p ~/.cursor/skills
+cp -r .cursor/skills/felix-config ~/.cursor/skills/
+```
+
+然后直接对 AI 说，例如：「用 felix-config 添加项目 `/path/to/repo`，群名是 `<群名>`。」
+
+## 手动安装
 
 从源码安装：
 
