@@ -1,32 +1,69 @@
+<div align="center">
+
 # Felix
 
-[English](README.md) | [中文](README.zh-CN.md)
+**From Feishu alert to merge request, automatically.**
 
-Felix handles production issues end to end: it reads alert messages from Feishu (Lark) groups, analyzes them with Cursor, opens GitLab merge requests when a code fix is needed, and reports every step back to the group. A human always reviews and merges.
+Felix watches your Feishu (Lark) alert groups, analyzes incidents with Cursor,
+opens GitLab merge requests for code fixes, and reports every step back to the group.
+Humans review and merge.
 
-Felix is named after **Fix-It Felix** from *Wreck-It Ralph*: the one who fixes what is broken. The CLI command is `felix`.
+[English](README.md) · [中文](README.zh-CN.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6)](tsconfig.json)
+
+</div>
+
+---
+
+> *Felix is named after **Fix-It Felix** from *Wreck-It Ralph* — the one who fixes what's broken.*
+
+## Table of contents
+
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [CLI reference](#cli-reference)
+- [Troubleshooting](#troubleshooting)
+- [Security](#security)
+- [Documentation](#documentation)
+- [License](#license)
 
 ## How it works
 
-1. `felix watch` polls each configured project's Feishu group on a cron schedule (every 30 seconds by default).
-2. Messages are filtered by `keywords` and `mentionOnly`, and each message is processed only once.
-3. The group is bound to a project, so no routing is needed.
-4. Felix posts `正在排查问题` with a task ID, then runs Cursor analysis in a git worktree of `git.baseBranch` (default `main`).
-5. The analysis result is posted to the group: summary with root cause, risk, whether a fix is needed, data impact, and whether code is being changed.
-6. If a fix is needed, Felix commits the change on a new branch, pushes it, and opens one merge request per target in `git.mrTargets` (default `main` and `dev`). The MR links are posted to the group.
-7. If the analysis finds no code change is needed, Felix posts the conclusion and does not open an MR.
+```mermaid
+flowchart LR
+    A[Feishu group<br/>alert message] -->|felix watch| B[Filter<br/>keywords / dedupe]
+    B --> C[Post: investigating<br/>+ task ID]
+    C --> D[Cursor analysis<br/>in git worktree of main]
+    D --> E[Post: analysis result<br/>root cause · risk · data impact]
+    E -->|needs fix| F[Commit & push<br/>fix branch]
+    F --> G[GitLab MRs<br/>main + dev]
+    G --> H[Post: MR links<br/>human review]
+    E -->|no fix needed| I[Post: conclusion]
+```
 
-## Requirements
+## Features
 
-- Node.js ≥ 22.13
-- `git`
-- `glab`, authenticated with `glab auth login`. Do not install it with snap: snap confinement cannot access `/root`.
-- `lark-cli`, logged in. The bot must be a member of every monitored group. Reading messages uses the user identity; sending uses the bot identity.
-- A Cursor API key
+- **Group-to-project binding** — each Feishu group maps to one project. No routing guesswork.
+- **Keyword-driven triggers** — process messages containing `[问题]` (or any keyword) with or without `@`.
+- **Isolated analysis** — Cursor runs in a git worktree of `main`, so your working copy is never touched.
+- **Structured results** — root cause, risk, whether a fix is needed, data impact, and whether code is being changed.
+- **Automatic MRs** — one fix branch, one MR per target branch (`main` and `dev` by default).
+- **Idempotent and safe** — every message is processed once; a stale lock file is cleared automatically.
+- **AI-friendly setup** — ships with a `felix-config` skill so your AI assistant can install and configure Felix for you.
 
-## Install with AI (recommended)
+## Quick start
 
-Open this repository, or an empty workspace, in an AI coding tool such as Cursor, and paste the prompt below. The AI reads the repository, installs Felix, and writes your configuration using the bundled `felix-config` skill (`.cursor/skills/felix-config/SKILL.md`).
+### Option 1 — Let your AI install it (recommended)
+
+Open this repository (or an empty workspace) in Cursor or another AI coding tool and paste:
+
+<details>
+<summary>Show the prompt</summary>
 
 ```text
 Read https://github.com/wangzongming/felix and install Felix on this machine:
@@ -37,52 +74,42 @@ Read https://github.com/wangzongming/felix and install Felix on this machine:
 Do not ask me to paste secrets into the chat. I will run `felix api-key` and the login commands myself.
 ```
 
-To let your AI manage the configuration later, copy the skill into your personal skills directory:
+</details>
+
+To let your AI maintain the configuration later:
 
 ```bash
-mkdir -p ~/.cursor/skills
-cp -r .cursor/skills/felix-config ~/.cursor/skills/
+mkdir -p ~/.cursor/skills && cp -r .cursor/skills/felix-config ~/.cursor/skills/
 ```
 
-Then ask it, for example: "Use felix-config to add the project `/path/to/repo` with the group named `<group name>`."
-
-## Install manually
-
-From a source checkout:
+### Option 2 — Manual install
 
 ```bash
-npm install
-npm run build
-npm link
+git clone https://github.com/wangzongming/felix.git && cd felix
+npm install && npm run build && npm link
+felix api-key
+felix config            # or edit ~/.felix/config.yaml directly
+felix project list
+felix run --dry-run
+felix watch
 ```
 
-Or install a packaged build:
+### Prerequisites
 
-```bash
-npm install -g ./felix-<version>.tgz
-```
-
-For development, run without building: `npx tsx src/index.ts <command>`.
-
-## Commands
-
-```bash
-felix config                 # Open the config file ($VISUAL / $EDITOR / cursor)
-felix api-key                # Save the Cursor API key to ~/.felix/api-key
-felix project add            # Add a project (interactive)
-felix project list           # List projects
-felix project remove <id>    # Remove a project
-felix run                    # Process messages once
-felix run --dry-run          # Analyze only: no code changes, no messages sent
-felix watch                  # Run continuously on the cron schedule
-felix status [taskId]        # Show tasks, or one task in detail
-```
-
-Restart `felix watch` after changing the config.
+| Requirement | Notes |
+|---|---|
+| Node.js ≥ 22.13 | |
+| `git` | |
+| `glab` | Authenticated with `glab auth login`. **Do not install via snap** — it cannot read `/root`. |
+| `lark-cli` | Logged in. Reads messages as a user; sends messages as the bot. The bot must be in every monitored group. |
+| Cursor API key | Saved with `felix api-key`, or provided via `CURSOR_API_KEY`. |
 
 ## Configuration
 
-The config file is `~/.felix/config.yaml`. Set `FELIX_CONFIG` to use another path.
+Config lives at `~/.felix/config.yaml` (override with `FELIX_CONFIG`).
+
+<details>
+<summary>Full example</summary>
 
 ```yaml
 feishu:
@@ -91,7 +118,7 @@ feishu:
   keywords:                 # process messages containing any keyword; empty = no filter
     - "[问题]"
 schedule:
-  cron: "*/30 * * * * *"    # 6 fields, the first is seconds
+  cron: "*/30 * * * * *"    # 6 fields, first is seconds
   lookbackMinutes: 10       # only consider messages from the last N minutes
 cursor:
   model: composer-2.5
@@ -107,24 +134,50 @@ gitlab:
 projects:
   - id: my-project          # unique
     name: My Project
-    chatId: oc_xxx          # the Feishu group for this project; required
+    chatId: oc_xxx          # Feishu group bound to this project (required)
     localPath: /path/to/my-project
-    gitlabPath: group/repo  # optional; inferred from the git remote if empty
+    gitlabPath: group/repo  # optional; inferred from git remote if empty
 ```
 
-Secrets are not stored in the config file: the Cursor API key lives in `~/.felix/api-key` (mode 600) or in the `CURSOR_API_KEY` environment variable.
+</details>
+
+## CLI reference
+
+| Command | Description |
+|---|---|
+| `felix config` | Open the config file in your editor |
+| `felix api-key` | Save the Cursor API key to `~/.felix/api-key` |
+| `felix project add` | Add a project (interactive) |
+| `felix project list` | List configured projects |
+| `felix project remove <id>` | Remove a project |
+| `felix run` | Process pending messages once |
+| `felix run --dry-run` | Analyze only: no code changes, no messages sent |
+| `felix watch` | Run continuously on the cron schedule |
+| `felix status [taskId]` | List recent tasks, or show one task in detail |
+
+Restart `felix watch` after changing the configuration.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| `230027 user_unauthorized` | The bot lacks group message permissions, or the user is not authorized or not in the group. Check `lark-cli auth status` and group membership. |
-| `另一实例正在运行，跳过` (another instance is running) | A task is still running, which is normal. If nothing is running, the lock is stale and is cleared automatically. |
-| `Permission denied` on the worktree | `glab` is the snap build. Install it from a release binary, or move `git.worktreeRoot` out of `/root`. |
-| MR for `dev` fails | The repository has no `dev` branch. Remove `dev` from `git.mrTargets` or create the branch. |
-| `i/o timeout` resolving `open.feishu.cn` | Local DNS problem. Felix retries on the next cycle. |
-| `chatId` is required | A project in the config has no `chatId`. |
+| `230027 user_unauthorized` | Bot lacks group-message permission, or the user is not authorized or not in the group. Check `lark-cli auth status` and group membership. |
+| `另一实例正在运行，跳过` | A task is in progress (normal). If nothing is running, the lock is stale and is cleared automatically. |
+| `Permission denied` on worktree | `glab` is the snap build. Install a release binary, or move `git.worktreeRoot` out of `/root`. |
+| MR for `dev` fails | The repository has no `dev` branch. Remove it from `git.mrTargets` or create it. |
+| `i/o timeout` on `open.feishu.cn` | Local DNS issue. Felix retries on the next cycle. |
+| `chatId` is required | A project is missing `chatId` in the config. |
+
+## Security
+
+- The Cursor API key is stored in `~/.felix/api-key` (mode `600`) or read from `CURSOR_API_KEY`. It is never written to the config file or the repository.
+- Analysis can read any directory listed in `localPath` and `cursor.extraDirs`, including untracked files. Keep secrets such as private keys out of those directories.
+- Fixes are committed only inside a worktree; your working copy is not modified.
 
 ## Documentation
 
 - [Technical design (Chinese)](docs/技术实现.md)
+
+## License
+
+[MIT](LICENSE) © 王宗明

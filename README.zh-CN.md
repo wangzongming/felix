@@ -1,32 +1,67 @@
+<div align="center">
+
 # Felix
 
-[English](README.md) | [中文](README.zh-CN.md)
+**从飞书告警到合并请求，全自动。**
 
-Felix 处理线上问题：读取飞书群中的告警消息，用 Cursor 分析，需要修代码时在 GitLab 创建 MR，并把每一步结果回复到群里。最终由人工审核和合并。
+Felix 监听飞书（Lark）告警群，用 Cursor 分析问题，需要修代码时在 GitLab 创建合并请求，并把每一步结果回复到群里。最终由人工审核合并。
 
-命名来自动画片《无敌破坏王》里的 **Fix-It Felix（修理工菲利克斯）**，专门修坏掉的东西。CLI 命令为 `felix`。
+[English](README.md) · [中文](README.zh-CN.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6)](tsconfig.json)
+
+</div>
+
+---
+
+> *Felix 的名字来自动画《无敌破坏王》里的 **Fix-It Felix（修理工菲利克斯）**——专门修坏掉的东西。*
+
+## 目录
+
+- [工作流程](#工作流程)
+- [功能特性](#功能特性)
+- [快速开始](#快速开始)
+- [配置](#配置)
+- [命令参考](#命令参考)
+- [常见问题](#常见问题)
+- [安全说明](#安全说明)
+- [文档](#文档)
+- [许可证](#许可证)
 
 ## 工作流程
 
-1. `felix watch` 按 cron 周期（默认每 30 秒）轮询每个项目绑定的飞书群。
-2. 按 `keywords` 和 `mentionOnly` 过滤消息，每条消息只处理一次。
-3. 群与项目一一绑定，无需路由。
-4. Felix 先回复「正在排查问题」并附任务 ID，然后在 `git.baseBranch`（默认 `main`）的 worktree 中运行 Cursor 分析。
-5. 分析结果回群：摘要（含根因）、风险、是否需要修代码、对数据的影响、是否正在修改代码。
-6. 需要修代码时，Felix 在新分支上提交修改并推送，然后为 `git.mrTargets`（默认 `main` 和 `dev`）中的每个分支各创建一个 MR，MR 地址回群。
-7. 分析认为不需要改代码时，回群结论，不创建 MR。
+```mermaid
+flowchart LR
+    A[飞书群<br/>告警消息] -->|felix watch| B[过滤<br/>关键词 / 去重]
+    B --> C[回复：正在排查<br/>+ 任务 ID]
+    C --> D[Cursor 分析<br/>main 的 git worktree]
+    D --> E[回复：排查结果<br/>根因 · 风险 · 数据影响]
+    E -->|需要修代码| F[提交并推送<br/>修复分支]
+    F --> G[GitLab MR<br/>main + dev]
+    G --> H[回复：MR 地址<br/>人工审核]
+    E -->|无需修改| I[回复：结论]
+```
 
-## 环境要求
+## 功能特性
 
-- Node.js ≥ 22.13
-- `git`
-- `glab`，已通过 `glab auth login` 登录。不要用 snap 安装，snap 沙箱无法访问 `/root`。
-- `lark-cli`，已登录。机器人需要在每个监控的群中。读取消息使用用户身份，发送消息使用机器人身份。
-- Cursor API Key
+- **群与项目绑定**：每个飞书群对应一个项目，无需路由判断。
+- **关键词触发**：包含 `[问题]`（或任一关键词）的消息自动处理，无需 `@` 机器人。
+- **隔离分析**：Cursor 在 `main` 的 git worktree 中运行，不会改动你的工作目录。
+- **结构化结果**：根因、风险、是否需要修代码、数据影响、是否正在修改代码。
+- **自动创建 MR**：一个修复分支，每个目标分支各一个 MR（默认 `main` 和 `dev`）。
+- **幂等且安全**：每条消息只处理一次；残留的锁文件会自动清理。
+- **AI 友好的安装与配置**：内置 `felix-config` 技能，AI 助手可以直接帮你安装和配置。
 
-## 使用 AI 安装（推荐）
+## 快速开始
 
-在 Cursor 等 AI 编程工具中打开本仓库（或一个空目录），粘贴下面的提示词。AI 会读取仓库、安装 Felix，并按仓库内置的 `felix-config` 技能（`.cursor/skills/felix-config/SKILL.md`）生成配置。
+### 方式一：让 AI 安装（推荐）
+
+在 Cursor 或其他 AI 编程工具中打开本仓库（或一个空目录），粘贴以下提示词：
+
+<details>
+<summary>查看提示词</summary>
 
 ```text
 请阅读 https://github.com/wangzongming/felix ，并在这台机器上安装 Felix：
@@ -37,52 +72,42 @@ Felix 处理线上问题：读取飞书群中的告警消息，用 Cursor 分析
 不要让我把密钥粘贴到对话里，`felix api-key` 和各类登录命令由我自己执行。
 ```
 
-之后如果想让 AI 帮你维护配置，把该技能复制到个人 skills 目录：
+</details>
+
+之后如果想让 AI 维护配置，把技能复制到个人 skills 目录：
 
 ```bash
-mkdir -p ~/.cursor/skills
-cp -r .cursor/skills/felix-config ~/.cursor/skills/
+mkdir -p ~/.cursor/skills && cp -r .cursor/skills/felix-config ~/.cursor/skills/
 ```
 
-然后直接对 AI 说，例如：「用 felix-config 添加项目 `/path/to/repo`，群名是 `<群名>`。」
-
-## 手动安装
-
-从源码安装：
+### 方式二：手动安装
 
 ```bash
-npm install
-npm run build
-npm link
+git clone https://github.com/wangzongming/felix.git && cd felix
+npm install && npm run build && npm link
+felix api-key
+felix config            # 或直接编辑 ~/.felix/config.yaml
+felix project list
+felix run --dry-run
+felix watch
 ```
 
-或安装打包好的版本：
+### 环境要求
 
-```bash
-npm install -g ./felix-<version>.tgz
-```
-
-开发时可直接运行：`npx tsx src/index.ts <command>`。
-
-## 命令
-
-```bash
-felix config                 # 打开配置文件（$VISUAL / $EDITOR / cursor）
-felix api-key                # 保存 Cursor API Key 到 ~/.felix/api-key
-felix project add            # 添加项目（交互式）
-felix project list           # 列出项目
-felix project remove <id>    # 删除项目
-felix run                    # 处理一次
-felix run --dry-run          # 只分析：不改代码，不发群
-felix watch                  # 按 cron 常驻运行
-felix status [taskId]        # 查看任务列表，或某个任务的详情
-```
-
-修改配置后需要重启 `felix watch`。
+| 依赖 | 说明 |
+|---|---|
+| Node.js ≥ 22.13 | |
+| `git` | |
+| `glab` | 已通过 `glab auth login` 登录。**不要用 snap 安装**，它无法访问 `/root`。 |
+| `lark-cli` | 已登录。以用户身份读取消息，以机器人身份发送消息。机器人必须在每个监控的群中。 |
+| Cursor API Key | 通过 `felix api-key` 保存，或使用环境变量 `CURSOR_API_KEY`。 |
 
 ## 配置
 
-配置文件为 `~/.felix/config.yaml`，可通过 `FELIX_CONFIG` 指定其他路径。
+配置文件位于 `~/.felix/config.yaml`（可用 `FELIX_CONFIG` 指定其他路径）。
+
+<details>
+<summary>完整示例</summary>
 
 ```yaml
 feishu:
@@ -112,19 +137,45 @@ projects:
     gitlabPath: group/repo  # 可选；为空时从 git remote 推断
 ```
 
-密钥不保存在配置文件中：Cursor API Key 保存在 `~/.felix/api-key`（权限 600），或通过环境变量 `CURSOR_API_KEY` 提供。
+</details>
+
+## 命令参考
+
+| 命令 | 说明 |
+|---|---|
+| `felix config` | 用编辑器打开配置文件 |
+| `felix api-key` | 保存 Cursor API Key 到 `~/.felix/api-key` |
+| `felix project add` | 添加项目（交互式） |
+| `felix project list` | 列出已配置的项目 |
+| `felix project remove <id>` | 删除项目 |
+| `felix run` | 处理一次待处理消息 |
+| `felix run --dry-run` | 只分析：不改代码，不发群 |
+| `felix watch` | 按 cron 周期常驻运行 |
+| `felix status [taskId]` | 列出最近任务，或查看某个任务详情 |
+
+修改配置后需要重启 `felix watch`。
 
 ## 常见问题
 
 | 现象 | 原因与处理 |
 |---|---|
 | `230027 user_unauthorized` | 机器人没有群消息权限，或当前用户未授权、不在群内。检查 `lark-cli auth status` 和群成员。 |
-| `另一实例正在运行，跳过` | 有任务正在处理，属正常现象。若没有任务在运行，说明锁文件残留，新版本会自动清理。 |
-| worktree 出现 `Permission denied` | `glab` 是 snap 版。改用发布版二进制安装，或把 `git.worktreeRoot` 移出 `/root`。 |
-| `dev` 分支的 MR 创建失败 | 仓库没有 `dev` 分支。从 `git.mrTargets` 中去掉 `dev`，或创建该分支。 |
+| `另一实例正在运行，跳过` | 有任务正在处理，属正常现象。若没有任务在运行，锁文件残留，会自动清理。 |
+| worktree 出现 `Permission denied` | `glab` 是 snap 版。改用发布版二进制，或把 `git.worktreeRoot` 移出 `/root`。 |
+| `dev` 分支的 MR 创建失败 | 仓库没有 `dev` 分支。从 `git.mrTargets` 中去掉，或创建该分支。 |
 | 解析 `open.feishu.cn` 超时 | 本机 DNS 问题。Felix 会在下一个周期自动重试。 |
 | 提示 `chatId` 必填 | 配置中某个项目缺少 `chatId`。 |
+
+## 安全说明
+
+- Cursor API Key 保存在 `~/.felix/api-key`（权限 `600`）或通过 `CURSOR_API_KEY` 读取，不会写入配置文件或仓库。
+- 分析时可以读取 `localPath` 和 `cursor.extraDirs` 中的所有目录，包括未纳入 git 的文件。请把私钥等敏感文件移出这些目录。
+- 修复只在 worktree 中提交，不会修改你的工作目录。
 
 ## 文档
 
 - [技术实现](docs/技术实现.md)
+
+## 许可证
+
+[MIT](LICENSE) © 王宗明
