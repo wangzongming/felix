@@ -178,4 +178,4 @@ projects:
 
 ## 许可证
 
-[MIT](LICENSE) © 王宗明
+[MIT](LICENSE) © [Seeed-Solution](https://github.com/Seeed-Solution)

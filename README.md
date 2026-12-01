@@ -180,4 +180,4 @@ Restart `felix watch` after changing the configuration.
 
 ## License
 
-[MIT](LICENSE) © 王宗明
+[MIT](LICENSE) © [Seeed-Solution](https://github.com/Seeed-Solution)
