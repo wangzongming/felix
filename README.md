@@ -1,12 +1,14 @@
 <div align="center">
 
+<img src="docs/felix-icon.png" alt="Felix" width="128" height="128" />
+
 # Felix
 
-**From Feishu alert to merge request, automatically.**
+**Fix what's broken. One alert lands in the group — the web is already spinning.**
 
-Felix watches your Feishu (Lark) alert groups, analyzes incidents with Cursor,
-opens GitLab merge requests for code fixes, and reports every step back to the group.
-Humans review and merge.
+The moment a Feishu alert hits the chat, Felix patrols, diagnoses, and starts fixing.
+When code must change, it opens a GitLab MR and reports every step back to the group —
+you only review and merge.
 
 [English](README.md) · [中文](README.zh-CN.md)
 
@@ -20,6 +22,12 @@ Humans review and merge.
 
 > *Felix is named after **Fix-It Felix** from *Wreck-It Ralph* — the one who fixes what's broken.*
 
+<p align="center">
+  <video src="docs/felix-dashboard.mp4" width="960" autoplay loop muted playsinline controls></video>
+</p>
+
+When you run `felix watch`, the **patrol spider** sits at the heart of the ops board. Green means it's weaving across your Feishu groups; yellow means it has sunk its fangs into an alert and is analyzing or fixing; red is reserved for real trouble. The bubble by its mouth isn't flavor text — it narrates the live task so you can tell at a glance whether Felix is idle, working, or waiting for you to review an MR. Fix what's broken; the spider sees it first.
+
 ## Table of contents
 
 - [How it works](#how-it-works)
@@ -27,6 +35,7 @@ Humans review and merge.
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
 - [CLI reference](#cli-reference)
+- [Dashboard data sources](#dashboard-data-sources)
 - [Troubleshooting](#troubleshooting)
 - [Security](#security)
 - [Documentation](#documentation)
@@ -34,23 +43,26 @@ Humans review and merge.
 
 ## How it works
 
+After an alert lands in the group, Felix uses the **Cursor SDK on your machine** to read a local git worktree, analyze or fix the code there, then reports conclusions and MR links back to Feishu — your source stays on-box; nothing ships a whole repo to a third-party ops server.
+
 ```mermaid
 flowchart LR
     A[Feishu group<br/>alert message] -->|felix watch| B[Filter<br/>keywords / dedupe]
     B --> C[Post: investigating<br/>+ task ID]
-    C --> D[Cursor analysis<br/>in git worktree of main]
-    D --> E[Post: analysis result<br/>root cause · risk · data impact]
-    E -->|needs fix| F[Commit & push<br/>fix branch]
+    C --> D[Cursor SDK on this host<br/>analyze local worktree]
+    D --> E[Report back to group<br/>root cause · risk · data impact]
+    E -->|needs fix| F[Commit & push locally<br/>fix branch]
     F --> G[GitLab MRs<br/>main + dev]
     G --> H[Post: MR links<br/>human review]
-    E -->|no fix needed| I[Post: conclusion]
+    E -->|no fix needed| I[Report conclusion]
 ```
 
 ## Features
 
 - **Group-to-project binding** — each Feishu group maps to one project. No routing guesswork.
 - **Keyword-driven triggers** — process messages containing `[问题]` (or any keyword) with or without `@`.
-- **Isolated analysis** — Cursor runs in a git worktree of `main`, so your working copy is never touched.
+- **Local analysis, reported results** — the Cursor SDK reads code in a local `main` worktree; Feishu only gets structured findings and MR links, not a bulk upload of your repo.
+- **Isolated execution** — work happens in a separate git worktree, so your everyday working copy is never touched.
 - **Structured results** — root cause, risk, whether a fix is needed, data impact, and whether code is being changed.
 - **Automatic MRs** — one fix branch, one MR per target branch (`main` and `dev` by default).
 - **Idempotent and safe** — every message is processed once; a stale lock file is cleared automatically.
@@ -134,10 +146,14 @@ gitlab:
 projects:
   - id: my-project          # unique
     name: My Project
-    chatId: oc_xxx          # Feishu group bound to this project (required)
+    chatId: oc_xxx          # primary Feishu group (required unless chatIds set)
+    chatIds:                # optional extra groups for the same project
+      - oc_yyy
     localPath: /path/to/my-project
     gitlabPath: group/repo  # optional; inferred from git remote if empty
 ```
+
+Replies always go back to the group that raised the alert. A `chatId` can only belong to one project.
 
 </details>
 
@@ -154,8 +170,27 @@ projects:
 | `felix run --dry-run` | Analyze only: no code changes, no messages sent |
 | `felix watch` | Run continuously on the cron schedule |
 | `felix status [taskId]` | List recent tasks, or show one task in detail |
+| `felix dashboard` | Open the ops dashboard (live Felix tasks) |
 
 Restart `felix watch` after changing the configuration.
+
+## Dashboard data sources
+
+The ops board reads live `/api/state` from `felix watch` (SQLite task store + `~/.felix/config.yaml` + the watch lock file). It is not fed demo metrics.
+
+| Block | Real source |
+|---|---|
+| Top 7 cards (`outs`) | `stats.total` / `processedMessages` / `pending+routed` / `analyzing+analyzed+failed` / `fixing+byNeedFix.yes` / `mr_created+awaiting_review` / `awaiting_review+byNeedFix.no` |
+| Sparkline | Tasks in time order: failed / awaiting review / `needFix` / `risk` / `durationSec` |
+| Stage bars | Last 18 tasks’ real outcomes |
+| Flywheel numbers | `stats` counts (total · analyzed-class · failed · awaiting) |
+| Today progress | `today.total` / `stats.total` (no invented daily target) |
+| LIVE FEED / MATRIX / RULES | `tasks[]` and config (`cron`, `keywords`, `model`, `mrTargets`, …) |
+| WORKSPACE typer | Real repo excerpts: `watch` / `ingest` / `analyze` / `fix` / `run` / `notify` |
+| Flywheel labels · chips | Live task `status` → pipeline calls / stage highlight |
+| Packets | Fired only when the live task changes |
+
+Matrix rain and spider patrol are decorative motion only — not business metrics.
 
 ## Troubleshooting
 
@@ -170,6 +205,7 @@ Restart `felix watch` after changing the configuration.
 
 ## Security
 
+- **Analysis stays on your machine** — the Cursor SDK reads a local worktree on this host; Feishu only gets findings and MR links, not a bulk handoff of your repo to a third-party ops service.
 - The Cursor API key is stored in `~/.felix/api-key` (mode `600`) or read from `CURSOR_API_KEY`. It is never written to the config file or the repository.
 - Analysis can read any directory listed in `localPath` and `cursor.extraDirs`, including untracked files. Keep secrets such as private keys out of those directories.
 - Fixes are committed only inside a worktree; your working copy is not modified.

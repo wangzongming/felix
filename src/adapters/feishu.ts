@@ -86,6 +86,7 @@ export async function listChatMessages(
     const senderType = String(sender.sender_type ?? sender.type ?? "user");
     return {
       messageId: String(m.message_id ?? m.messageId),
+      chatId,
       senderId,
       senderName: String(sender.name ?? senderId),
       text: extractText(content),

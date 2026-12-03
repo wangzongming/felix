@@ -3,10 +3,21 @@ import { z } from "zod";
 export const ProjectSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  chatId: z.string().min(1),
+  /** 主飞书群；可与 chatIds 并存 */
+  chatId: z.string().default(""),
+  /** 额外监控的飞书群；哪个群来的消息就回哪个群 */
+  chatIds: z.array(z.string().min(1)).default([]),
   localPath: z.string().min(1),
   remote: z.string().default("origin"),
   gitlabPath: z.string().optional().default(""),
+}).superRefine((p, ctx) => {
+  if (!p.chatId && p.chatIds.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "chatId 或 chatIds 至少填一个",
+      path: ["chatId"],
+    });
+  }
 });
 
 export const ConfigSchema = z.object({

@@ -10,6 +10,8 @@ export type TaskStatus =
 
 export interface IncomingMessage {
   messageId: string;
+  /** 消息来源飞书群；回复必须回到此群 */
+  chatId: string;
   senderId: string;
   senderName: string;
   text: string;

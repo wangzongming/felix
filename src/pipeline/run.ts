@@ -52,9 +52,11 @@ export async function runOnce(
             status: "routed",
           });
 
+          // 只回消息来源群，不串群
+          const replyChatId = msg.chatId;
           await notifyText(
             config,
-            project.chatId,
+            replyChatId,
             `**[Felix] 正在排查问题**\ntask: ${taskId}`,
             !!opts.dryRun,
           );
@@ -92,7 +94,7 @@ export async function runOnce(
             // 分析完成立即发群（含是否正在修改代码）
             await notifyText(
               config,
-              project.chatId,
+              replyChatId,
               formatAnalysis(project.name, analysis),
               !!opts.dryRun,
             );
@@ -123,7 +125,7 @@ export async function runOnce(
               updateTask(taskId, { status: "analyzed" });
               await notifyText(
                 config,
-                project.chatId,
+                replyChatId,
                 formatNoChange(project.name, analysis, output),
                 false,
               );
@@ -136,7 +138,7 @@ export async function runOnce(
             });
             await notifyText(
               config,
-              project.chatId,
+              replyChatId,
               formatMr(project.name, analysis.summary, mrs, errors),
               false,
             );
@@ -152,7 +154,7 @@ export async function runOnce(
           updateTask(taskId, { status: "failed", error });
           await notifyText(
             config,
-            project.chatId,
+            msg.chatId,
             `**[Felix] 处理失败**\ntask: ${taskId}\n${error}`,
             !!opts.dryRun,
           ).catch((notifyErr) =>

@@ -8,6 +8,7 @@ import {
   type ProjectConfig,
 } from "./schema.js";
 import { dataDir, defaultConfigPath, expandHome } from "./paths.js";
+import { assertUniqueChatIds, projectChatIds } from "./project-chats.js";
 
 const MINIMAL_YAML = `projects: []
 `;
@@ -42,7 +43,9 @@ export function loadConfig(configPath = defaultConfigPath()): AppConfig {
     gitlab: { ...DEFAULT_CONFIG.gitlab, ...(raw.gitlab as object) },
     projects: (raw.projects as AppConfig["projects"]) ?? [],
   };
-  return normalize(ConfigSchema.parse(merged));
+  const config = normalize(ConfigSchema.parse(merged));
+  assertUniqueChatIds(config.projects);
+  return config;
 }
 
 function normalize(config: AppConfig): AppConfig {
@@ -56,10 +59,18 @@ function normalize(config: AppConfig): AppConfig {
       ...config.git,
       worktreeRoot: expandHome(config.git.worktreeRoot),
     },
-    projects: config.projects.map((p) => ({
-      ...p,
-      localPath: expandHome(p.localPath),
-    })),
+    projects: config.projects.map((p) => {
+      const chats = projectChatIds({
+        ...p,
+        localPath: expandHome(p.localPath),
+      });
+      return {
+        ...p,
+        localPath: expandHome(p.localPath),
+        chatId: p.chatId || chats[0] || "",
+        chatIds: chats,
+      };
+    }),
   };
 }
 
@@ -79,12 +90,14 @@ function diffObj<T extends Record<string, unknown>>(
 }
 
 function projectWritable(p: ProjectConfig): Record<string, unknown> {
+  const chats = projectChatIds(p);
   const out: Record<string, unknown> = {
     id: p.id,
     name: p.name,
-    chatId: p.chatId,
+    chatId: chats[0] ?? p.chatId,
     localPath: p.localPath,
   };
+  if (chats.length > 1) out.chatIds = chats.slice(1);
   if (p.remote !== "origin") out.remote = p.remote;
   if (p.gitlabPath) out.gitlabPath = p.gitlabPath;
   return out;

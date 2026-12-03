@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 import { loadConfig, saveConfig } from "../../config/load.js";
+import { projectChatIds } from "../../config/project-chats.js";
 import type { ProjectConfig } from "../../config/schema.js";
 
 export async function projectAddCommand(): Promise<void> {
@@ -45,6 +46,7 @@ export async function projectAddCommand(): Promise<void> {
     id: String(id),
     name: String(name),
     chatId: String(chatId),
+    chatIds: [String(chatId)],
     localPath: String(localPath),
     remote: "origin",
     gitlabPath: String(gitlabPath ?? ""),
@@ -62,8 +64,9 @@ export function projectListCommand(): void {
     return;
   }
   for (const proj of config.projects) {
+    const chats = projectChatIds(proj).join(",");
     console.log(
-      `${proj.id}\t${proj.name}\t${proj.chatId}\t${proj.localPath}\t${proj.gitlabPath || "-"}`,
+      `${proj.id}\t${proj.name}\t${chats}\t${proj.localPath}\t${proj.gitlabPath || "-"}`,
     );
   }
 }

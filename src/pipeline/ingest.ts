@@ -1,4 +1,5 @@
 import type { AppConfig, ProjectConfig } from "../config/schema.js";
+import { projectChatIds } from "../config/project-chats.js";
 import { listChatMessages } from "../adapters/feishu.js";
 import { isProcessed } from "../store/db.js";
 import type { IncomingMessage } from "../types.js";
@@ -41,6 +42,12 @@ export async function ingestMessages(
   const start = new Date(
     end.getTime() - config.schedule.lookbackMinutes * 60 * 1000,
   );
-  const all = await listChatMessages(config, project.chatId, start, end);
-  return all.filter((m) => filterMessage(config, m));
+  const out: IncomingMessage[] = [];
+  for (const chatId of projectChatIds(project)) {
+    const all = await listChatMessages(config, chatId, start, end);
+    out.push(...all.filter((m) => filterMessage(config, m)));
+  }
+  // 按时间排序，跨群也不打乱先后
+  out.sort((a, b) => a.createTime - b.createTime);
+  return out;
 }

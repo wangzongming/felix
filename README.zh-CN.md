@@ -1,10 +1,12 @@
 <div align="center">
 
+<img src="docs/felix-icon.png" alt="Felix" width="128" height="128" />
+
 # Felix
 
-**从飞书告警到合并请求，全自动。**
+**坏了就修。群里一声告警，蛛网已张开。**
 
-Felix 监听飞书（Lark）告警群，用 Cursor 分析问题，需要修代码时在 GitLab 创建合并请求，并把每一步结果回复到群里。最终由人工审核合并。
+飞书告警进群的那一刻，Felix 开始巡查、定位、动手修；需要改代码就开 GitLab MR，全程回群汇报——你只负责审核合并。
 
 [English](README.md) · [中文](README.zh-CN.md)
 
@@ -18,6 +20,12 @@ Felix 监听飞书（Lark）告警群，用 Cursor 分析问题，需要修代�
 
 > *Felix 的名字来自动画《无敌破坏王》里的 **Fix-It Felix（修理工菲利克斯）**——专门修坏掉的东西。*
 
+<p align="center">
+  <video src="docs/felix-dashboard.mp4" width="960" autoplay loop muted playsinline controls></video>
+</p>
+
+跑 `felix watch` 时，这只**巡查蛛**会蹲在大屏中央：绿光表示它正在群里织网巡查，黄光表示已咬住告警正在排查或修代码，红光才是真的出事了。嘴边那句短讯不是装饰——它把当前任务状态说给你听，好让你一眼知道 Felix 是在待命、干活，还是等你审核 MR。坏了就修；蛛先看见。
+
 ## 目录
 
 - [工作流程](#工作流程)
@@ -25,6 +33,7 @@ Felix 监听飞书（Lark）告警群，用 Cursor 分析问题，需要修代�
 - [快速开始](#快速开始)
 - [配置](#配置)
 - [命令参考](#命令参考)
+- [作战大屏数据来源](#作战大屏数据来源)
 - [常见问题](#常见问题)
 - [安全说明](#安全说明)
 - [文档](#文档)
@@ -32,23 +41,26 @@ Felix 监听飞书（Lark）告警群，用 Cursor 分析问题，需要修代�
 
 ## 工作流程
 
+告警进群后，Felix 在**你自己的机器**上用 Cursor SDK 读本地 git worktree 里的代码做分析/修复，再把结论和 MR 链接回写飞书——源码不上传到第三方业务服务器，分析留在本地。
+
 ```mermaid
 flowchart LR
     A[飞书群<br/>告警消息] -->|felix watch| B[过滤<br/>关键词 / 去重]
     B --> C[回复：正在排查<br/>+ 任务 ID]
-    C --> D[Cursor 分析<br/>main 的 git worktree]
-    D --> E[回复：排查结果<br/>根因 · 风险 · 数据影响]
-    E -->|需要修代码| F[提交并推送<br/>修复分支]
+    C --> D[本机 Cursor SDK<br/>分析本地 worktree]
+    D --> E[回群上报结果<br/>根因 · 风险 · 数据影响]
+    E -->|需要修代码| F[本机提交并推送<br/>修复分支]
     F --> G[GitLab MR<br/>main + dev]
     G --> H[回复：MR 地址<br/>人工审核]
-    E -->|无需修改| I[回复：结论]
+    E -->|无需修改| I[回群上报结论]
 ```
 
 ## 功能特性
 
 - **群与项目绑定**：每个飞书群对应一个项目，无需路由判断。
 - **关键词触发**：包含 `[问题]`（或任一关键词）的消息自动处理，无需 `@` 机器人。
-- **隔离分析**：Cursor 在 `main` 的 git worktree 中运行，不会改动你的工作目录。
+- **本地分析、结果上报**：Cursor SDK 在本机 `main` worktree 里读代码；飞书侧只收到结构化结论与 MR 链接，不把仓库整包外送。
+- **隔离执行**：分析在独立 git worktree 中进行，不会改动你正在用的工作目录。
 - **结构化结果**：根因、风险、是否需要修代码、数据影响、是否正在修改代码。
 - **自动创建 MR**：一个修复分支，每个目标分支各一个 MR（默认 `main` 和 `dev`）。
 - **幂等且安全**：每条消息只处理一次；残留的锁文件会自动清理。
@@ -132,10 +144,14 @@ gitlab:
 projects:
   - id: my-project          # 唯一
     name: My Project
-    chatId: oc_xxx          # 该项目绑定的飞书群，必填
+    chatId: oc_xxx          # 主飞书群（与 chatIds 至少填一个）
+    chatIds:                # 可选：同一项目再监控更多群
+      - oc_yyy
     localPath: /path/to/my-project
     gitlabPath: group/repo  # 可选；为空时从 git remote 推断
 ```
+
+回复永远回到消息来源群，不会串群；同一个 `chatId` 只能绑一个项目。
 
 </details>
 
@@ -152,8 +168,27 @@ projects:
 | `felix run --dry-run` | 只分析：不改代码，不发群 |
 | `felix watch` | 按 cron 周期常驻运行 |
 | `felix status [taskId]` | 列出最近任务，或查看某个任务详情 |
+| `felix dashboard` | 打开作战大屏（接入真实任务） |
 
 修改配置后需要重启 `felix watch`。
+
+## 作战大屏数据来源
+
+大屏数据来自本机 `felix watch` 暴露的 `/api/state`（SQLite 任务库 + `~/.felix/config.yaml` + watch 锁文件），不是演示假数。
+
+| 区块 | 真实来源 |
+|---|---|
+| 顶部七卡 outs | `stats.total` / `processedMessages` / `pending+routed` / `analyzing+analyzed+failed` / `fixing+byNeedFix.yes` / `mr_created+awaiting_review` / `awaiting_review+byNeedFix.no` |
+| 折线图 | 任务按时间序：失败 / 待审 / `needFix` / `risk` / `durationSec` |
+| 作战室柱状 | 最近 18 条任务真实结果 |
+| 飞轮数字 | `stats` 计数（总量 · 已分析类 · 失败 · 待审） |
+| 今日进度 | `today.total` / `stats.total`（不虚构日目标） |
+| LIVE FEED / MATRIX / RULES | `tasks[]`、config（cron、keywords、model、mrTargets 等） |
+| WORKSPACE 打字机 | 仓库真源码截取：`watch` / `ingest` / `analyze` / `fix` / `run` / `notify` |
+| 飞轮标签 · chips | 当前任务 `status` → 对应 pipeline 调用 / 阶段高亮 |
+| 飞线 | 仅在 live 任务切换时触发 |
+
+雨帘、蜘蛛巡路等为装饰动效，不充当业务指标。
 
 ## 常见问题
 
@@ -168,6 +203,7 @@ projects:
 
 ## 安全说明
 
+- **代码在本机分析**：Cursor SDK 在你的机器上读本地 worktree；飞书只收到排查结论与 MR 链接，不把整仓源码交给第三方业务服务。
 - Cursor API Key 保存在 `~/.felix/api-key`（权限 `600`）或通过 `CURSOR_API_KEY` 读取，不会写入配置文件或仓库。
 - 分析时可以读取 `localPath` 和 `cursor.extraDirs` 中的所有目录，包括未纳入 git 的文件。请把私钥等敏感文件移出这些目录。
 - 修复只在 worktree 中提交，不会修改你的工作目录。

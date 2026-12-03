@@ -26,11 +26,15 @@ git:
 projects:
   - id: codecraft         # 唯一
     name: CodeCraft
-    chatId: oc_xxx        # 必填，该项目专属飞书群；各项目不能重复
+    chatId: oc_xxx        # 主飞书群；哪个群来的消息就回哪个群
+    chatIds:              # 可选：同一项目再监控更多群（勿与其他项目重复）
+      - oc_yyy
     localPath: /data/sensecraft-vibe-agent
     gitlabPath: group/repo  # 可空，空则从 git remote 推断
     remote: origin          # 默认 origin，可省略
 ```
+
+多群规则：每个 `chatId` 全局只能绑一个项目；回复永远回到消息来源群，不会串群。也可直接再加一个 `projects` 条目绑另一个群。
 
 ## 添加项目
 

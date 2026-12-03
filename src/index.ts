@@ -8,6 +8,7 @@ import {
   projectRemoveCommand,
 } from "./cli/commands/projects.js";
 import { runCommand } from "./cli/commands/run.js";
+import { dashboardCommand } from "./cli/commands/dashboard.js";
 import { statusCommand } from "./cli/commands/status.js";
 import { watchCommand } from "./cli/commands/watch.js";
 
@@ -77,6 +78,14 @@ program
   .description("查看任务")
   .action((taskId?: string) => {
     statusCommand(taskId);
+  });
+
+program
+  .command("dashboard")
+  .description("作战大屏（接真实任务）")
+  .option("-p, --port <port>", "端口", "19876")
+  .action(async (opts: { port?: string }) => {
+    await dashboardCommand(opts);
   });
 
 program.parseAsync(process.argv).catch((err) => {

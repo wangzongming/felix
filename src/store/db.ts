@@ -92,3 +92,35 @@ export function listTasks(limit = 20): TaskRow[] {
     .prepare("SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?")
     .all(limit) as TaskRow[];
 }
+
+export function countTasks(): number {
+  const row = getDb().prepare("SELECT COUNT(*) AS c FROM tasks").get() as {
+    c: number;
+  };
+  return row.c;
+}
+
+export function countProcessedMessages(): number {
+  const row = getDb()
+    .prepare("SELECT COUNT(*) AS c FROM processed_messages")
+    .get() as { c: number };
+  return row.c;
+}
+
+export function countTasksByStatus(): Record<string, number> {
+  const rows = getDb()
+    .prepare("SELECT status, COUNT(*) AS c FROM tasks GROUP BY status")
+    .all() as { status: string; c: number }[];
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.status] = r.c;
+  return out;
+}
+
+/** 今天（UTC 日界，与 ISO 存库一致按本地日切）创建的任务 */
+export function listTasksSince(iso: string, limit = 200): TaskRow[] {
+  return getDb()
+    .prepare(
+      "SELECT * FROM tasks WHERE created_at >= ? ORDER BY created_at DESC LIMIT ?",
+    )
+    .all(iso, limit) as TaskRow[];
+}
