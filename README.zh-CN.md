@@ -21,8 +21,10 @@
 > *Felix 的名字来自动画《无敌破坏王》里的 **Fix-It Felix（修理工菲利克斯）**——专门修坏掉的东西。*
 
 <p align="center">
-  <video src="docs/felix-dashboard.mp4" width="960" autoplay loop muted playsinline controls></video>
+  <img src="docs/felix-dashboard.gif" alt="Felix 运维大屏" width="960" />
 </p>
+
+<p align="center"><a href="docs/felix-dashboard.mp4">高清 MP4</a></p>
 
 跑 `felix watch` 时，这只**巡查蛛**会蹲在大屏中央：绿光表示它正在群里织网巡查，黄光表示已咬住告警正在排查或修代码，红光才是真的出事了。嘴边那句短讯不是装饰——它把当前任务状态说给你听，好让你一眼知道 Felix 是在待命、干活，还是等你审核 MR。坏了就修；蛛先看见。
 

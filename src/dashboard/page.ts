@@ -90,8 +90,8 @@ html,body{height:100%;margin:0;background:#030407;color:var(--ink);font-family:v
 .card,.pnl{background:linear-gradient(180deg,#1a2030 0%,#141822 100%);border:1px solid var(--line);border-radius:5px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .hdr{display:flex;align-items:center;gap:22px;min-width:0;padding:0 4px;color:var(--ink)}
 .brand{display:flex;align-items:center;gap:12px;min-width:0}
-.logo{width:42px;height:42px;border-radius:8px;background:#0b0f18;border:1px solid var(--line);display:grid;place-items:center;flex:none;overflow:hidden;padding:0}
-.logo img{width:42px;height:42px;display:block;object-fit:cover}
+.logo{width:44px;height:44px;border-radius:0;background:transparent;border:none;display:grid;place-items:center;flex:none;overflow:visible;padding:0}
+.logo img{width:44px;height:44px;display:block;object-fit:contain}
 h1{margin:0;font:800 30px/1 var(--display);letter-spacing:.02em;white-space:nowrap}
 h1 em{font-style:normal;color:var(--cyan);margin:0 .1em}
 h1 .zh{margin-left:8px;font:700 14px/1 var(--mono);color:var(--mute);letter-spacing:.08em}

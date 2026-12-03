@@ -23,8 +23,10 @@ you only review and merge.
 > *Felix is named after **Fix-It Felix** from *Wreck-It Ralph* — the one who fixes what's broken.*
 
 <p align="center">
-  <video src="docs/felix-dashboard.mp4" width="960" autoplay loop muted playsinline controls></video>
+  <img src="docs/felix-dashboard.gif" alt="Felix live ops dashboard" width="960" />
 </p>
+
+<p align="center"><a href="docs/felix-dashboard.mp4">HD MP4</a></p>
 
 When you run `felix watch`, the **patrol spider** sits at the heart of the ops board. Green means it's weaving across your Feishu groups; yellow means it has sunk its fangs into an alert and is analyzing or fixing; red is reserved for real trouble. The bubble by its mouth isn't flavor text — it narrates the live task so you can tell at a glance whether Felix is idle, working, or waiting for you to review an MR. Fix what's broken; the spider sees it first.
 
