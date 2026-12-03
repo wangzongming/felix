@@ -13,6 +13,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6)](tsconfig.json)
+[![GitHub stars](https://img.shields.io/github/stars/wangzongming/felix?style=social)](https://github.com/wangzongming/felix)
+
+**觉得有用就给仓库点个 Star**——能让更多人搜到。
 
 </div>
 

@@ -15,6 +15,9 @@ you only review and merge.
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6)](tsconfig.json)
+[![GitHub stars](https://img.shields.io/github/stars/wangzongming/felix?style=social)](https://github.com/wangzongming/felix)
+
+**If Felix helps you (or looks useful), please star the repo** — it keeps the project discoverable.
 
 </div>
 
